@@ -53,8 +53,15 @@ class EpisodicMemory(BaseMemory):
     - 支持模式识别和回溯
     """
     
-    def __init__(self, config: MemoryConfig, storage_backend=None):
+    def __init__(
+        self,
+        config: MemoryConfig,
+        storage_backend=None,
+        user_id: Optional[str] = None,
+    ):
         super().__init__(config, storage_backend)
+        # 记忆所属用户；None 表示不限制（兼容直接实例化 EpisodicMemory 的场景）
+        self.user_id = user_id
         
         # 本地缓存（内存）
         self.episodes: List[Episode] = []
@@ -336,6 +343,14 @@ class EpisodicMemory(BaseMemory):
     
     def remove(self, memory_id: str) -> bool:
         """删除情景记忆（SQLite + Qdrant）"""
+        doc = self.doc_store.get_memory(memory_id)
+        if doc is not None:
+            # 只允许删除本类型、本用户的记忆，避免按 ID 误删其他记忆
+            if doc.get("memory_type") != "episodic":
+                return False
+            if self.user_id is not None and doc.get("user_id") != self.user_id:
+                return False
+
         removed = False
         for i, episode in enumerate(self.episodes):
             if episode.episode_id == memory_id:
@@ -354,14 +369,22 @@ class EpisodicMemory(BaseMemory):
         # 向量库删除
         try:
             self.vector_store.delete_memories([memory_id])
-        except Exception:
-            pass
+        except Exception as e:
+            logger.warning(
+                f"删除向量失败（SQLite 记录已删除）: {memory_id}, 错误: {e}"
+            )
         
         return removed or doc_deleted
     
     def has_memory(self, memory_id: str) -> bool:
-        """检查记忆是否存在"""
-        return any(episode.episode_id == memory_id for episode in self.episodes)
+        """检查记忆是否存在（内存缓存 + SQLite 权威存储）"""
+        if any(episode.episode_id == memory_id for episode in self.episodes):
+            return True
+
+        doc = self.doc_store.get_memory(memory_id)
+        if not doc or doc.get("memory_type") != "episodic":
+            return False
+        return self.user_id is None or doc.get("user_id") == self.user_id
     
     def clear(self):
         """清空所有情景记忆（仅清理episodic，不影响其他类型）"""

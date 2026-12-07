@@ -45,7 +45,7 @@ class MemoryManager:
             self.memory_types['working'] = WorkingMemory(self.config)
         
         if enable_episodic:
-            self.memory_types['episodic'] = EpisodicMemory(self.config)
+            self.memory_types['episodic'] = EpisodicMemory(self.config, user_id=user_id)
             
         if enable_semantic:
             self.memory_types['semantic'] = SemanticMemory(self.config)
