@@ -1,5 +1,6 @@
 """可组合的检索与重排契约。重排只改变候选次序，不得改写证据。"""
 
+from itertools import islice
 from typing import List, Protocol, Sequence
 
 from .store import RetrievalResult
@@ -40,7 +41,8 @@ class RetrievalPipeline:
             raise ValueError("query 必须是非空字符串")
         if type(limit) is not int or not 1 <= limit <= self.candidate_limit:
             raise ValueError("limit 必须是 1 到 candidate_limit 的整数")
-        candidates = list(self.backend.search(query, self.candidate_limit))
+        hits = self.backend.search(query, self.candidate_limit)
+        candidates = list(islice(hits, self.candidate_limit))
         identities = {item.chunk_id: item for item in candidates}
         if len(identities) != len(candidates):
             raise ValueError("检索后端返回了重复片段")

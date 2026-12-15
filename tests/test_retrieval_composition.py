@@ -128,3 +128,29 @@ def test_relation_tool_standard_response(tmp_path):
     assert response.data["relations"][0]["evidence"]["source"] == "fixture://route"
     invalid = registry.execute_tool("relation_lookup", {"entity": "杭州馆", "hops": 4})
     assert invalid.error_info["code"] == "INVALID_PARAM"
+
+
+@pytest.mark.parametrize("mode", ["rerank", "fusion"])
+def test_candidate_limit_applies_before_ranking(tmp_path, mode):
+    from hello_agents.retrieval import HybridSearch
+
+    first, second = sorted(source(tmp_path).search("杭州"), key=lambda hit: hit.chunk_id)
+
+    class Overfetch:
+        def search(self, query, limit):
+            return [first, second]
+
+    class Reverse:
+        def rerank(self, query, candidates):
+            return list(reversed(candidates))
+
+    class Other:
+        def search(self, query, limit):
+            return [second]
+
+    if mode == "rerank":
+        pipeline = RetrievalPipeline(Overfetch(), Reverse(), candidate_limit=1)
+    else:
+        # Each backend gets one vote. An extra vote would incorrectly promote second.
+        pipeline = HybridSearch([Overfetch(), Other()], candidate_limit=1)
+    assert pipeline.search("杭州", limit=1)[0].chunk_id == first.chunk_id
