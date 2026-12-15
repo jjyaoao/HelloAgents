@@ -111,7 +111,7 @@ curl -s https://api.atlascloud.ai/v1/models | python -c "import sys,json; print(
 
 ```bash
 LLM_MODEL_ID=<上一步列表中的模型 ID>
-LLM_API_KEY=<Atlas Cloud API Key，在 https://console.atlascloud.ai/api-keys 创建>
+LLM_API_KEY=<Atlas Cloud API Key，在 https://console.atlascloud.ai/api-keys?utm_source=github&utm_medium=link&utm_campaign=HelloAgents 创建>
 LLM_BASE_URL=https://api.atlascloud.ai/v1
 ```
 
