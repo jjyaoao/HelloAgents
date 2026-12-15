@@ -1,6 +1,7 @@
 """用排名融合不同召回器，不混加 BM25 与余弦相似度。"""
 
 from dataclasses import replace
+from itertools import islice
 from typing import List, Sequence
 
 from .pipeline import SearchBackend
@@ -43,7 +44,8 @@ class HybridSearch:
         revisions = [getattr(store, "revision", None) for store in stores]
         for backend in self.backends:
             seen = set()
-            for rank, item in enumerate(backend.search(query, self.candidate_limit), 1):
+            hits = backend.search(query, self.candidate_limit)
+            for rank, item in enumerate(islice(hits, self.candidate_limit), 1):
                 if item.chunk_id in seen:
                     raise ValueError("召回器返回了重复片段")
                 seen.add(item.chunk_id)
